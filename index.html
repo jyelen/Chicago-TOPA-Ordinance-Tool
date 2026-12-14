@@ -439,7 +439,6 @@ canvas{display:block;width:100%!important}
     <div class="nbhd-card jp" onclick="selNbhd('woodlawn',this)"><div class="nbhd-name">Woodlawn</div><div class="nbhd-zips">60637</div><div class="nbhd-badge">✓ Jackson Park</div></div>
     <div class="nbhd-card jp" onclick="selNbhd('southshore',this)"><div class="nbhd-name">South Shore</div><div class="nbhd-zips">60649</div><div class="nbhd-badge">✓ Jackson Park</div></div>
     <div class="nbhd-card jp" onclick="selNbhd('grandcrossing',this)"><div class="nbhd-name">Greater Grand Crossing</div><div class="nbhd-zips">60619, 60621</div><div class="nbhd-badge">✓ Jackson Park</div></div>
-    <div class="nbhd-card outside" onclick="selNbhd('outside',this)"><div class="nbhd-name"><span class="en">Not listed</span><span class="es" style="display:none">No está</span></div><div class="nbhd-zips"></div><div class="nbhd-badge" style="color:#993C1D">? <span class="en">Check eligibility</span><span class="es" style="display:none">Verificar</span></div></div>
   </div>
   <div id="nbhd-detail" style="margin-top:.875rem"></div>
 </div>
@@ -689,10 +688,8 @@ canvas{display:block;width:100%!important}
       <hr class="divider">
       <div style="font-size:10px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px"><span class="en">Resale restriction formula</span><span class="es" style="display:none">Fórmula de restricción de reventa</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:6px">
-        <button class="rpill active" onclick="setResale('fixed',this)"><span class="en">Fixed</span><span class="es" style="display:none">Fijo</span></button>
-        <button class="rpill" onclick="setResale('cpi',this)">CPI-indexed</button>
-        <button class="rpill" onclick="setResale('ami',this)">AMI-indexed</button>
-        <button class="rpill" onclick="setResale('imprv',this)">+ <span class="en">Improvements</span><span class="es" style="display:none">Mejoras</span></button>
+        <button class="rpill active" onclick="setResale('fixed',this)"><span class="en">Fixed rate</span><span class="es" style="display:none">Tasa fija</span></button>
+        <button class="rpill" onclick="setResale('imprv',this)"><span class="en">Fixed rate + improvements</span><span class="es" style="display:none">Tasa fija + mejoras</span></button>
       </div>
       <div id="resale-inputs"></div>
       <div class="resale-display" id="resale-display"></div>
@@ -1635,8 +1632,9 @@ function fmt(n){return '$'+Math.round(n).toLocaleString();}
 function fmtp(n){return n.toFixed(2)+'%';}
 function pmtFn(r,n,pv){if(r===0)return pv/n;return r*pv/(1-Math.pow(1+r,-n));}
 function loanBal(r,n,pv,paid){if(r===0)return Math.max(0,pv-pv/n*paid);return pv*Math.pow(1+r,paid)-pmtFn(r,n,pv)*((Math.pow(1+r,paid)-1)/r);}
-function getResaleRate(){var el=document.getElementById('rs_rate');return el?(+el.value||0)/100:0;}
-function shareAtYr(base,yr){if(resaleMode==='fixed')return base;return base*Math.pow(1+getResaleRate(),yr);}
+function getResaleRate(){var el=document.getElementById('rs_rate');return el?(+el.value||0)/100:0.025;}
+function getImprvCredit(){var el=document.getElementById('rs_imprv');return (resaleMode==='imprv'&&el)?(+el.value||0):0;}
+function shareAtYr(base,yr){return base*Math.pow(1+getResaleRate(),yr)+(yr>0?getImprvCredit():0);}
 function stag(c,t){return '<span class="tag '+c+'">'+t+'</span>';}
 function ss(n,bg,fg,ti,desc,tags){return '<li class="step"><div class="step-num" style="background:'+bg+';color:'+fg+'">'+n+'</div><div class="step-body"><div class="step-title">'+ti+'</div><div class="step-desc">'+desc+'</div>'+(tags||'')+'</div></li>';}
 
@@ -1649,7 +1647,7 @@ function toggleLang(){
   document.querySelectorAll('.en').forEach(function(e){e.style.display=LANG==='en'?'':'none';});
   document.querySelectorAll('.es').forEach(function(e){e.style.display=LANG==='es'?'':'none';});
   setProg(curProg,document.querySelector('#program-group .btn-opt.active'));
-  updateBenchNote();calcF();calcC();renderRights();renderRights2();
+  renderResaleInputs();updateBenchNote();calcF();calcC();renderRights();renderRights2();
   var an=document.querySelector('.nbhd-card.active');if(an)an.click();
 }
 
@@ -2156,10 +2154,12 @@ function toggleShareLoan(){
 function setResale(m,btn){resaleMode=m;document.querySelectorAll('.rpill').forEach(function(p){p.classList.remove('active');});btn.classList.add('active');renderResaleInputs();calcC();}
 function renderResaleInputs(){
   var el=document.getElementById('resale-inputs');if(!el)return;
-  if(resaleMode==='fixed'){el.innerHTML='';}
-  else if(resaleMode==='cpi'){el.innerHTML='<div class="form-row" style="margin-bottom:6px"><div><label>'+T('Annual CPI / appreciation rate (%)','Tasa anual de IPC (%)')+'</label><input type="number" id="rs_rate" value="2.5" step="0.1" oninput="calcC()"></div></div>';}
-  else if(resaleMode==='ami'){el.innerHTML='<div class="form-row" style="margin-bottom:6px"><div><label>'+T('Annual AMI growth rate (%)','Tasa anual de crecimiento del AMI (%)')+'</label><input type="number" id="rs_rate" value="3.0" step="0.1" oninput="calcC()"></div></div>';}
-  else if(resaleMode==='imprv'){el.innerHTML='<div class="form-row" style="margin-bottom:6px"><div><label>'+T('Annual appreciation rate (%)','Tasa anual de apreciación (%)')+'</label><input type="number" id="rs_rate" value="2.0" step="0.1" oninput="calcC()"></div><div><label>'+T('Improvement credit (%)','Crédito por mejoras (%)')+'</label><input type="number" id="rs_imprv" value="50" step="5" oninput="calcC()"></div></div>';}
+  var r=document.getElementById('rs_rate'), i=document.getElementById('rs_imprv');
+  var rv=r?r.value:'2.5', iv=i?i.value:'5000';
+  var html='<div class="form-row" style="margin-bottom:6px"><div><label>'+T('Annual share value increase (%)','Aumento anual del valor de la acción (%)')+'</label><input type="number" id="rs_rate" value="'+rv+'" step="0.1" min="0" oninput="calcC()"></div>';
+  if(resaleMode==='imprv'){html+='<div><label>'+T('Approved member improvements credited at resale ($)','Mejoras aprobadas acreditadas en la reventa ($)')+'</label><input type="number" id="rs_imprv" value="'+iv+'" step="500" min="0" oninput="calcC()"></div>';}
+  else{html+='<div></div>';}
+  el.innerHTML=html+'</div>';
 }
 
 function calcC(){
@@ -2318,7 +2318,8 @@ function calcC(){
 
   // ── RESALE ────────────────────────────────────
   var yr5=shareAtYr(sv,5),yr10=shareAtYr(sv,10),yr20=shareAtYr(sv,20);
-  var rlab={fixed:T('Fixed','Fijo'),cpi:'CPI-indexed',ami:'AMI-indexed',imprv:T('Base + improvements','Base + mejoras')};
+  var rpct=(getResaleRate()*100).toFixed(1)+'%';
+  var rlab={fixed:T('Fixed rate ','Tasa fija ')+rpct,imprv:T('Fixed rate ','Tasa fija ')+rpct+T(' + improvements',' + mejoras')};
   var rd=document.getElementById('resale-display');
   if(rd) rd.innerHTML=T('Formula: ','Fórmula: ')+'<strong>'+rlab[resaleMode]+'</strong> &nbsp;|&nbsp; Yr 5: '+fmt(yr5)+' &nbsp; Yr 10: '+fmt(yr10)+' &nbsp; Yr 20: '+fmt(yr20);
 
